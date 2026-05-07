@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#06000f;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Press Start 2P',monospace;overflow:hidden;touch-action:none}
+#gc{position:relative;width:390px;height:700px;overflow:hidden;background:#06000f;border:2px solid #4400aa;box-shadow:0 0 40px #6600ff33}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%}
+#bgc{z-index:0}
+#gmc{z-index:2;cursor:crosshair}
+#hitFlash{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(255,0,80,0);pointer-events:none;z-index:20;transition:background .1s}
+#hitFlash.flash{background:rgba(255,0,80,.4)}
+#ui{position:absolute;top:0;left:0;right:0;height:68px;background:linear-gradient(to bottom,rgba(0,0,12,.95) 70%,transparent);z-index:10;padding:8px 10px 0}
+.ui-row{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.lbl{font-size:6px;color:#00ffcc;text-shadow:0 0 8px #00ffcc;margin-bottom:3px;letter-spacing:.5px}
+.lbl.y{color:#ffcc00;text-shadow:0 0 8px #ffcc00}
+.lbl.p{color:#ff6699;text-shadow:0 0 8px #ff6699}
+#calSaved{min-width:95px}
+#calSavedVal{font-size:10px;color:#00ffcc;text-shadow:0 0 10px #00ffcc;letter-spacing:0}
+#calBox{flex:1;text-align:center}
+#calBW{position:relative;height:13px;background:#1a0030;border:1px solid #aa0055;margin-top:2px}
+#calB{height:100%;background:linear-gradient(90deg,#00ffcc,#00ddaa);transition:width .3s,background .3s;box-shadow:0 0 8px #00ffcc66}
+#calB.dmg{background:linear-gradient(90deg,#ff0055,#ff4499)!important;box-shadow:0 0 14px #ff005566!important}
+#calTxt{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:6px;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap}
+#stgBox{min-width:72px;text-align:right}
+#stgVal{font-size:10px;color:#ffcc00;text-shadow:0 0 10px #ffcc0099;line-height:1.6}
+#pauseBtn{position:absolute;top:6px;right:8px;width:28px;height:28px;background:transparent;border:1px solid #ff6699;color:#ff6699;font-size:6px;cursor:pointer;z-index:30;display:none;font-family:'Press Start 2P',monospace;text-shadow:0 0 6px #ff6699;display:none;align-items:center;justify-content:center}
+#crosshair{position:absolute;width:36px;height:36px;pointer-events:none;z-index:15;transform:translate(-50%,-50%);left:50%;top:50%}
+#comboD{position:absolute;top:76px;left:50%;transform:translateX(-50%);font-size:10px;color:#ffcc00;text-shadow:0 0 14px #ffcc00;z-index:15;opacity:0;transition:opacity .3s;white-space:nowrap}
+#timerD{position:absolute;top:76px;right:10px;font-size:9px;color:#ff6699;text-shadow:0 0 10px #ff6699;z-index:15}
+.overlay{position:absolute;top:0;left:0;right:0;bottom:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,12,.93)}
+.ot{font-size:16px;color:#ff2266;text-shadow:0 0 20px #ff2266;margin-bottom:14px;text-align:center;line-height:1.8}
+.os{font-size:11px;color:#00ffcc;text-shadow:0 0 12px #00ffcc;margin-bottom:18px;text-align:center;line-height:2}
+.op{font-size:7px;color:#aa88ff;margin:5px 20px;text-align:center;line-height:2}
+.btn{margin-top:12px;padding:12px 22px;background:transparent;border:2px solid #00ffcc;color:#00ffcc;font-family:'Press Start 2P',monospace;font-size:9px;cursor:pointer;text-shadow:0 0 8px #00ffcc;box-shadow:0 0 14px #00ffcc33;letter-spacing:2px;animation:bp 1.5s ease-in-out infinite}
+.btn.r{border-color:#ff2266;color:#ff2266;text-shadow:0 0 8px #ff2266;box-shadow:0 0 14px #ff226633}
+.btn.y{border-color:#ffcc00;color:#ffcc00;text-shadow:0 0 8px #ffcc00;box-shadow:0 0 14px #ffcc0033}
+@keyframes bp{0%,100%{opacity:1}50%{opacity:.7}}
+.sfin{font-size:10px;color:#ffcc00;text-shadow:0 0 12px #ffcc00;margin:6px 0}
+.stage-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;width:320px}
+.sc{padding:14px 10px;background:rgba(0,0,20,.8);border:1px solid #3300aa;cursor:pointer;text-align:center;transition:all .2s}
+.sc:hover{border-color:#00ffcc;box-shadow:0 0 16px #00ffcc33}
+.sc-icon{font-size:28px;display:block;margin-bottom:8px}
+.sc-name{font-size:8px;color:#00ffcc;text-shadow:0 0 8px #00ffcc;letter-spacing:1px}
+.sc-diff{font-size:6px;margin-top:4px;letter-spacing:0}
+.sc-diff.easy{color:#00ff88}
+.sc-diff.mid{color:#ffcc00}
+.sc-diff.hard{color:#ff4444}
+.pMenu{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<div id="gc">
+  <canvas id="bgc" width="390" height="700"></canvas>
+  <canvas id="gmc" width="390" height="700"></canvas>
+  <div id="hitFlash"></div>
+  <div id="ui">
+    <div class="ui-row">
+      <div id="calSaved"><div class="lbl">CALORIES SAVED</div><div id="calSavedVal">0 kcal</div></div>
+      <div id="calBox">
+        <div class="lbl p">CALORIE LIMIT</div>
+        <div id="calBW"><div id="calB" style="width:100%"></div><div id="calTxt">2000/2000</div></div>
+      </div>
+      <div id="stgBox"><div class="lbl y">STAGE</div><div id="stgVal">--</div></div>
+    </div>
+  </div>
+  <button id="pauseBtn" style="display:none">II</button>
+  <div id="crosshair">
+    <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <line x1="18" y1="2" x2="18" y2="13" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="18" y1="23" x2="18" y2="34" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="2" y1="18" x2="13" y2="18" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="23" y1="18" x2="34" y2="18" stroke="#00ffcc" stroke-width="2"/>
+      <rect x="14" y="14" width="8" height="8" stroke="#00ffcc" stroke-width="1.5" fill="none"/>
+    </svg>
+  </div>
+  <div id="comboD"></div>
+  <div id="timerD" style="display:none"></div>
+
+  <!-- Title -->
+  <div class="overlay" id="titleScreen">
+    <div class="ot">MIDNIGHT<br>DEFENSE</div>
+    <div class="os" style="font-size:8px;color:#aa66ff;text-shadow:0 0 10px #aa66ff">― 深夜食欲防衛戦 ―</div>
+    <div class="op">飛来する食べ物をタップして撃破！<br>食べてしまったらカロリーゲージ減少<br>1プレイ60秒 ・ ゲージ0でGAME OVER</div>
+    <button class="btn" id="toStageBtn">► PLAY</button>
+  </div>
+
+  <!-- Stage Select -->
+  <div class="overlay" id="stageScreen" style="display:none">
+    <div class="os">STAGE SELECT</div>
+    <div class="stage-grid">
+      <div class="sc" data-stage="0"><span class="sc-icon">🍰</span><div class="sc-name">SWEETS</div><div class="sc-diff easy">★☆☆ EASY</div></div>
+      <div class="sc" data-stage="1"><span class="sc-icon">🍔</span><div class="sc-name">FAST FOOD</div><div class="sc-diff mid">★★☆ NORMAL</div></div>
+      <div class="sc" data-stage="2"><span class="sc-icon">🍜</span><div class="sc-name">RAMEN</div><div class="sc-diff hard">★★★ HARD</div></div>
+      <div class="sc" data-stage="3"><span class="sc-icon">🍺</span><div class="sc-name">IZAKAYA</div><div class="sc-diff hard">💀 HELL</div></div>
+    </div>
+    <button class="btn r" id="backToTitleBtn" style="margin-top:20px;font-size:7px">◄ BACK</button>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay" id="pauseScreen" style="display:none">
+    <div class="os">PAUSED</div>
+    <div class="pMenu">
+      <button class="btn" id="continueBtn">► CONTINUE</button>
+      <button class="btn r" id="retireBtn">✖ RETIRE</button>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay" id="gameOverScreen" style="display:none">
+    <div class="ot" id="goTitle">GAME OVER</div>
+    <div class="op" id="goSub">カロリーオーバー！</div>
+    <div class="sfin" id="finalSaved">SAVED: 0 kcal</div>
+    <div class="sfin" style="font-size:9px" id="finalKilled">DEFEATED: 0</div>
+    <button class="btn y" id="toStageBtn2">► STAGE SELECT</button>
+    <button class="btn" id="retryBtn">► RETRY</button>
+  </div>
+</div>
+
+<script>
+const W=390,H=700,CX=W/2,CY=H/2;
+const gc=document.getElementById('gc');
+const gmc=document.getElementById('gmc');
+const ctx=gmc.getContext('2d');
+const bgc=document.getElementById('bgc');
+const bgCtx=bgc.getContext('2d');
+
+// ===== STAGE DEFS =====
+const STAGE_DEFS=[
+  {name:'SWEETS',icon:'🍰',
+   foods:[
+    {name:'ケーキ',e:'🎂',cal:400,col:'#ff88cc',g:'#ff44aa',sz:22,sc:80},
+    {name:'チョコ',e:'🍫',cal:300,col:'#aa5533',g:'#883311',sz:20,sc:65},
+    {name:'アイス',e:'🍦',cal:150,col:'#ccaaff',g:'#9966ff',sz:20,sc:50},
+    {name:'マカロン',e:'🍬',cal:120,col:'#ffaacc',g:'#ff77aa',sz:18,sc:45},
+    {name:'クッキー',e:'🍪',cal:80,col:'#cc8833',g:'#aa6611',sz:18,sc:35},
+    {name:'キャンディ',e:'🍭',cal:60,col:'#ff66cc',g:'#ff44aa',sz:16,sc:30},
+   ],spawnBase:90,maxEn:4,speed:0.55},
+  {name:'FAST FOOD',icon:'🍔',
+   foods:[
+    {name:'バーガー',e:'🍔',cal:450,col:'#ff9933',g:'#ff6600',sz:24,sc:90},
+    {name:'フライ',e:'🍟',cal:380,col:'#ffcc00',g:'#cc9900',sz:22,sc:75},
+    {name:'ピザ',e:'🍕',cal:400,col:'#ff5533',g:'#ff3300',sz:24,sc:85},
+    {name:'ホットドッグ',e:'🌭',cal:330,col:'#cc7733',g:'#aa5511',sz:22,sc:70},
+    {name:'ナゲット',e:'🍗',cal:280,col:'#ffaa44',g:'#cc7722',sz:20,sc:60},
+    {name:'コーラ',e:'🥤',cal:200,col:'#884422',g:'#662200',sz:20,sc:50},
+   ],spawnBase:75,maxEn:5,speed:0.7},
+  {name:'RAMEN',icon:'🍜',
+   foods:[
+    {name:'ラーメン',e:'🍜',cal:500,col:'#ff6622',g:'#ff4400',sz:26,sc:100},
+    {name:'チャーシュー',e:'🥩',cal:300,col:'#cc4422',g:'#aa2200',sz:22,sc:65},
+    {name:'餃子',e:'🥟',cal:280,col:'#ffcc88',g:'#ccaa44',sz:22,sc:60},
+    {name:'チャーハン',e:'🍚',cal:450,col:'#ffdd88',g:'#ccaa44',sz:24,sc:85},
+    {name:'ビール',e:'🍺',cal:200,col:'#ffcc00',g:'#aa8800',sz:22,sc:50},
+    {name:'唐揚げ',e:'🍗',cal:380,col:'#ff9944',g:'#cc6622',sz:22,sc:75},
+   ],spawnBase:60,maxEn:6,speed:0.9},
+  {name:'IZAKAYA',icon:'🍺',
+   foods:[
+    {name:'ラーメン',e:'🍜',cal:500,col:'#ff6622',g:'#ff4400',sz:26,sc:100},
+    {name:'バーガー',e:'🍔',cal:450,col:'#ff9933',g:'#ff6600',sz:24,sc:90},
+    {name:'ピザ',e:'🍕',cal:400,col:'#ff5533',g:'#ff3300',sz:24,sc:85},
+    {name:'フライ',e:'🍟',cal:380,col:'#ffcc00',g:'#cc9900',sz:22,sc:75},
+    {name:'ビール',e:'🍺',cal:200,col:'#ffcc00',g:'#aa8800',sz:22,sc:50},
+    {name:'焼き鳥',e:'🍢',cal:250,col:'#cc8833',g:'#aa5511',sz:20,sc:55},
+    {name:'ケーキ',e:'🎂',cal:400,col:'#ff88cc',g:'#ff44aa',sz:22,sc:80},
+    {name:'唐揚げ',e:'🍗',cal:380,col:'#ff9944',g:'#cc6622',sz:22,sc:75},
+   ],spawnBase:45,maxEn:8,speed:1.1},
+];
+
+// ===== GAME STATE =====
+let state='title';
+let stageIdx=0;
+let calorie=2000,MAX_CAL=2000;
+let calSaved=0;
+let killed=0;
+let frameCount=0;
+let combo=0,comboTimer=0;
+let enemies=[],bullets=[],particles=[],floatingTexts=[];
+let shootCooldown=0,damagedTimer=0;
+let gameTimer=3600; // 60s * 60fps
+let animId=null;
+let currentStage=null;
+
+// ===== BG =====
+let bgBuildings=[],bgNeonSigns=[],bgStars=[];
+let bgTick=0;
+function initBg(){
+  bgStars=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H*.4,s:Math.random()*2+.5,a:Math.random()}));
+  bgBuildings=[];
+  const signTexts=['ホテル','夜食','24H','BAR','ラーメン','カラオケ','HOTEL','NEON'];
+  for(let i=0;i<6;i++){
+    bgBuildings.push({side:'L',x:i*52-10,w:46+Math.random()*20,h:200+Math.random()*320,
+      wins:Array.from({length:25},()=>({wx:Math.random(),wy:Math.random(),on:Math.random()>.4,c:['#ff66cc','#00ffcc','#ffcc33','#ff4499'][Math.floor(Math.random()*4)]}))});
+    bgBuildings.push({side:'R',x:W-i*52-36,w:46+Math.random()*20,h:200+Math.random()*320,
+      wins:Array.from({length:25},()=>({wx:Math.random(),wy:Math.random(),on:Math.random()>.4,c:['#ff66cc','#00ffcc','#ffcc33','#ff4499'][Math.floor(Math.random()*4)]}))});
+  }
+  bgNeonSigns=Array.from({length:8},(_, i)=>({
+    x:i<4?18+i*48:W-18-(i-4)*48,
+    y:H*.15+Math.random()*H*.35,
+    text:signTexts[i],
+    color:['#ff66cc','#00ffcc','#ffcc00','#ff4499','#33ccff','#ff9933'][i%6],
+    scale:.7+Math.random()*.5,flicker:Math.random()>.6}));
+}
+
+function drawBg(){
+  bgTick++;
+  const bc=bgCtx;
+  bc.clearRect(0,0,W,H);
+  const sky=bc.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#03000f');sky.addColorStop(.4,'#0a0025');sky.addColorStop(1,'#12003a');
+  bc.fillStyle=sky;bc.fillRect(0,0,W,H);
+  bgStars.forEach(s=>{
+    s.a=.4+.6*Math.abs(Math.sin(bgTick*.02+s.x));
+    bc.globalAlpha=s.a;bc.fillStyle='#ffffff';bc.fillRect(s.x,s.y,s.s,s.s);
+  });bc.globalAlpha=1;
+  bc.save();
+  const road=bc.createLinearGradient(0,H*.45,0,H);
+  road.addColorStop(0,'#0a0030');road.addColorStop(1,'#18004a');
+  bc.fillStyle=road;
+  bc.beginPath();bc.moveTo(CX-55,H*.45);bc.lineTo(CX+55,H*.45);bc.lineTo(W,H);bc.lineTo(0,H);bc.closePath();bc.fill();
+  bc.strokeStyle='#3300aa44';bc.lineWidth=1;
+  for(let i=0;i<8;i++){const t=i/7,y=H*.45+t*H*.55,hw=55+t*(W/2-55);bc.beginPath();bc.moveTo(CX-hw,y);bc.lineTo(CX+hw,y);bc.stroke();}
+  bc.strokeStyle='#6600cc33';bc.lineWidth=1.5;
+  bc.beginPath();bc.moveTo(CX-55,H*.45);bc.lineTo(0,H);bc.moveTo(CX+55,H*.45);bc.lineTo(W,H);bc.stroke();bc.restore();
+  bgBuildings.forEach(b=>{
+    const yB=H*.83,yT=yB-b.h,bx=b.side==='L'?b.x:b.x-b.w;
+    bc.fillStyle=`hsl(${260+Math.random()*.5},60%,${8+Math.random()*.2}%)`;bc.fillRect(bx,yT,b.w,b.h);
+    b.wins.forEach(w=>{
+      if(w.on){bc.fillStyle=w.c;bc.globalAlpha=.5+.4*Math.sin(bgTick*.05+w.wx*10);bc.fillRect(bx+w.wx*(b.w-6),yT+w.wy*(b.h-6),3,3);bc.globalAlpha=1;}
+    });
+  });
+  bc.save();
+  bgNeonSigns.forEach(s=>{
+    const al=s.flicker?(0.6+0.4*Math.sin(bgTick*.3+s.x)):1;
+    bc.globalAlpha=al;bc.font=`bold ${Math.floor(11*s.scale)}px 'Press Start 2P',monospace`;
+    bc.textAlign='center';bc.textBaseline='middle';bc.shadowColor=s.color;bc.shadowBlur=10;
+    bc.fillStyle=s.color;bc.fillText(s.text,s.x,s.y);bc.shadowBlur=0;bc.globalAlpha=1;
+  });bc.restore();
+  const hg=bc.createRadialGradient(CX,H*.44,0,CX,H*.44,180);
+  hg.addColorStop(0,'rgba(130,0,255,.15)');hg.addColorStop(1,'rgba(0,0,0,0)');
+  bc.fillStyle=hg;bc.fillRect(0,H*.3,W,H*.3);
+}
+
+// ===== SHIP =====
+function drawShip(){
+  const sx=CX,sy=H-80;
+  ctx.save();
+  ctx.shadowColor='#00ffcc';ctx.shadowBlur=18;
+  ctx.fillStyle='#05003a';ctx.strokeStyle='#00ffcc';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(sx,sy+8);ctx.lineTo(sx-58,sy+38);ctx.lineTo(sx-38,sy+18);ctx.lineTo(sx-14,sy+13);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx,sy+8);ctx.lineTo(sx+58,sy+38);ctx.lineTo(sx+38,sy+18);ctx.lineTo(sx+14,sy+13);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx,sy-20);ctx.lineTo(sx-13,sy+16);ctx.lineTo(sx,sy+8);ctx.lineTo(sx+13,sy+16);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#00ffcc33';ctx.beginPath();ctx.ellipse(sx,sy-5,6,9,0,0,Math.PI*2);ctx.fill();
+  ctx.shadowColor='#ff44cc';ctx.shadowBlur=14;ctx.fillStyle='#ff44cc';ctx.fillRect(sx-4,sy+12,8,4);
+  ctx.restore();
+}
+
+// ===== ENEMY =====
+const APPROACH_FRAMES=420; // 7s @60fps
+const WARN_FRAMES=120; // 2s warning
+
+function spawnEnemy(){
+  const sd=currentStage;
+  const food=sd.foods[Math.floor(Math.random()*sd.foods.length)];
+  // Spawn from edge of screen at random angle
+  const angle=Math.random()*Math.PI*2;
+  const dist=Math.min(W,H)*0.52;
+  const ox=CX+Math.cos(angle)*dist;
+  const oy=CY*0.85+Math.sin(angle)*dist;
+  const totalF=Math.floor(APPROACH_FRAMES/sd.speed);
+  enemies.push({food,ox,oy,x:ox,y:oy,t:0,totalF,hit:false,opacity:1,warning:false});
+}
+
+function updateEnemies(){
+  enemies=enemies.filter(e=>{
+    if(e.hit){e.opacity-=.1;return e.opacity>0;}
+    e.t++;
+    const prog=e.t/e.totalF;
+    e.x=e.ox+(CX-e.ox)*prog;
+    e.y=e.oy+(CY*.95-e.oy)*prog;
+    e.warning=(e.totalF-e.t)<=WARN_FRAMES;
+    if(e.t>=e.totalF){applyDamage(e.food);return false;}
+    return true;
+  });
+}
+
+function applyDamage(food){
+  calorie=Math.max(0,calorie-food.cal);
+  damagedTimer=35;
+  document.getElementById('hitFlash').classList.add('flash');
+  setTimeout(()=>document.getElementById('hitFlash').classList.remove('flash'),220);
+  floatingTexts.push({x:CX+(Math.random()-.5)*80,y:CY,text:`-${food.cal} kcal`,color:'#ff2255',vy:-2.2,life:65});
+  combo=0;updateUI();
+  if(calorie<=0)gameOver(false);
+}
+
+function drawEnemies(){
+  enemies.forEach(e=>{
+    if(e.hit&&e.opacity<0)return;
+    ctx.save();
+    ctx.globalAlpha=e.hit?e.opacity:1;
+    const prog=e.t/e.totalF;
+    const sz=e.food.sz*(0.3+prog*1.1);
+    // Warning flash
+    if(e.warning){
+      const wAlpha=.5+.5*Math.sin(frameCount*.25);
+      ctx.globalAlpha=(e.hit?e.opacity:1)*wAlpha;
+      ctx.strokeStyle='#ff0044';ctx.lineWidth=2;ctx.shadowColor='#ff0044';ctx.shadowBlur=12;
+      ctx.strokeRect(e.x-sz*.8,e.y-sz*.8,sz*1.6,sz*1.6);
+      ctx.globalAlpha=e.hit?e.opacity:1;
+    }
+    ctx.font=`${sz*1.6}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.shadowColor=e.food.g;ctx.shadowBlur=16;
+    ctx.fillText(e.food.e,e.x,e.y);
+    ctx.shadowBlur=0;
+    if(!e.hit&&prog>.3){
+      ctx.font="5px 'Press Start 2P'";ctx.fillStyle=e.food.col;ctx.shadowColor=e.food.g;ctx.shadowBlur=6;
+      ctx.fillText(`${e.food.cal}kcal`,e.x,e.y+sz*.9+8);
+    }
+    ctx.restore();
+  });
+}
+
+// ===== BULLETS =====
+function shoot(tx,ty){
+  if(shootCooldown>0)return;
+  shootCooldown=5;
+  bullets.push({x:CX,y:H-90,tx,ty,speed:20,life:90});
+  for(let i=0;i<4;i++)particles.push({x:CX,y:H-90,vx:(Math.random()-.5)*4,vy:-(Math.random()*5+2),life:18,maxLife:18,col:'#00ffcc',sz:3});
+}
+
+function updateBullets(){
+  bullets=bullets.filter(b=>{
+    b.life--;
+    const dx=b.tx-b.x,dy=b.ty-b.y,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<b.speed){b.life=0;return false;}
+    b.x+=dx/dist*b.speed;b.y+=dy/dist*b.speed;
+    for(let i=enemies.length-1;i>=0;i--){
+      const e=enemies[i];
+      if(e.hit)continue;
+      const prog=e.t/e.totalF,hs=(e.food.sz*(0.3+prog*1.1))*.9;
+      if(Math.abs(b.x-e.x)<hs&&Math.abs(b.y-e.y)<hs){
+        e.hit=true;b.life=0;
+        calSaved+=e.food.cal;killed++;
+        combo++;comboTimer=95;
+        const score=e.food.sc*(combo>=5?2:combo>=3?1.5:1);
+        for(let p=0;p<14;p++){const a=p/14*Math.PI*2;particles.push({x:e.x,y:e.y,vx:Math.cos(a)*(2+Math.random()*4),vy:Math.sin(a)*(2+Math.random()*4),life:35+Math.random()*20,maxLife:55,col:e.food.col,sz:4});}
+        floatingTexts.push({x:e.x,y:e.y-22,text:`+${Math.round(score)}`,color:'#ffcc00',vy:-2.5,life:55});
+        if(combo>=3)floatingTexts.push({x:e.x,y:e.y-36,text:`${combo}x COMBO!`,color:'#ff44cc',vy:-1.8,life:55});
+        updateUI();return false;
+      }
+    }
+    return b.life>0;
+  });
+}
+
+function drawBullets(){
+  bullets.forEach(b=>{
+    ctx.save();ctx.shadowColor='#00ffcc';ctx.shadowBlur=10;ctx.fillStyle='#00ffcc';
+    ctx.fillRect(b.x-2,b.y-5,5,10);ctx.restore();
+  });
+}
+
+// ===== PARTICLES / FLOAT =====
+function updateParticles(){particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.1;p.life--;return p.life>0;});}
+function drawParticles(){particles.forEach(p=>{ctx.save();ctx.globalAlpha=p.life/p.maxLife;ctx.fillStyle=p.col;ctx.shadowColor=p.col;ctx.shadowBlur=6;ctx.fillRect(p.x-p.sz/2,p.y-p.sz/2,p.sz,p.sz);ctx.restore();});}
+function updateFloats(){floatingTexts=floatingTexts.filter(t=>{t.y+=t.vy;t.life--;return t.life>0;});}
+function drawFloats(){floatingTexts.forEach(t=>{ctx.save();ctx.globalAlpha=Math.min(1,t.life/18);ctx.font="7px 'Press Start 2P'";ctx.fillStyle=t.color;ctx.textAlign='center';ctx.shadowColor=t.color;ctx.shadowBlur=8;ctx.fillText(t.text,t.x,t.y);ctx.restore();});}
+
+// ===== UI =====
+function updateUI(){
+  document.getElementById('calSavedVal').textContent=`${calSaved.toLocaleString()} kcal`;
+  const pct=Math.max(0,calorie/MAX_CAL*100);
+  const bar=document.getElementById('calB');
+  bar.style.width=pct+'%';
+  document.getElementById('calTxt').textContent=`${calorie}/${MAX_CAL}`;
+  bar.classList.toggle('dmg',damagedTimer>0);
+  if(currentStage)document.getElementById('stgVal').textContent=currentStage.icon+'\n'+currentStage.name.split(' ')[0];
+  // Timer
+  const sec=Math.ceil(gameTimer/60);
+  document.getElementById('timerD').textContent=`${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+}
+
+function updateComboDisplay(){
+  const el=document.getElementById('comboD');
+  if(combo>=3&&comboTimer>0){el.textContent=`${combo} COMBO!`;el.style.opacity='1';el.style.color=combo>=5?'#ff44cc':'#ffcc00';el.style.textShadow=`0 0 16px ${combo>=5?'#ff44cc':'#ffcc00'}`;}
+  else el.style.opacity='0';
+}
+
+// ===== SPAWN LOGIC =====
+function getSpawnInterval(){return Math.max(20,currentStage.spawnBase-Math.floor((3600-gameTimer)/600)*5);}
+
+// ===== GAME LOOP =====
+function gameLoop(){
+  if(state!=='playing'){animId=null;return;}
+  animId=requestAnimationFrame(gameLoop);
+  frameCount++;
+  if(damagedTimer>0)damagedTimer--;
+  if(shootCooldown>0)shootCooldown--;
+  if(comboTimer>0)comboTimer--;
+  gameTimer--;
+  if(gameTimer<=0){gameOver(true);return;}
+  if(frameCount%getSpawnInterval()===0&&enemies.length<currentStage.maxEn)spawnEnemy();
+  // Extra spawns for harder stages
+  if(currentStage.maxEn>=6&&frameCount%(getSpawnInterval()+10)===0&&enemies.length<currentStage.maxEn)spawnEnemy();
+  updateEnemies();updateBullets();updateParticles();updateFloats();updateComboDisplay();
+  updateUI();
+  drawBg();
+  ctx.clearRect(0,0,W,H);
+  drawEnemies();drawBullets();drawParticles();drawFloats();drawShip();
+}
+
+// ===== BG LOOP (title/select screens) =====
+let bgLoopRunning=false;
+function startBgLoop(){if(bgLoopRunning)return;bgLoopRunning=true;(function bl(){drawBg();if(state!=='playing')requestAnimationFrame(bl);else bgLoopRunning=false;})();}
+
+// ===== GAME FLOW =====
+function startGame(){
+  state='playing';calorie=MAX_CAL;calSaved=0;killed=0;
+  frameCount=0;combo=0;comboTimer=0;gameTimer=3600;damagedTimer=0;
+  enemies=[];bullets=[];particles=[];floatingTexts=[];shootCooldown=0;
+  hideAllOverlays();
+  document.getElementById('pauseBtn').style.display='flex';
+  document.getElementById('timerD').style.display='block';
+  updateUI();
+  animId=requestAnimationFrame(gameLoop);
+}
+
+function gameOver(timeUp){
+  state='gameover';
+  if(animId){cancelAnimationFrame(animId);animId=null;}
+  document.getElementById('pauseBtn').style.display='none';
+  document.getElementById('timerD').style.display='none';
+  document.getElementById('goTitle').textContent=timeUp?'TIME UP!':'GAME OVER';
+  document.getElementById('goSub').textContent=timeUp?'タイムアップ！よく守った！':'カロリーオーバー！';
+  document.getElementById('finalSaved').textContent=`SAVED: ${calSaved.toLocaleString()} kcal`;
+  document.getElementById('finalKilled').textContent=`DEFEATED: ${killed}`;
+  document.getElementById('gameOverScreen').style.display='flex';
+  startBgLoop();
+}
+
+function hideAllOverlays(){
+  ['titleScreen','stageScreen','pauseScreen','gameOverScreen'].forEach(id=>document.getElementById(id).style.display='none');
+}
+
+// ===== PAUSE =====
+document.getElementById('pauseBtn').addEventListener('click',()=>{
+  if(state==='playing'){state='paused';document.getElementById('pauseScreen').style.display='flex';startBgLoop();}
+});
+document.getElementById('continueBtn').addEventListener('click',()=>{
+  if(state==='paused'){state='playing';document.getElementById('pauseScreen').style.display='none';animId=requestAnimationFrame(gameLoop);}
+});
+document.getElementById('retireBtn').addEventListener('click',()=>gameOver(false));
+
+// ===== STAGE SELECT =====
+document.getElementById('toStageBtn').addEventListener('click',()=>{
+  document.getElementById('titleScreen').style.display='none';
+  document.getElementById('stageScreen').style.display='flex';
+});
+document.getElementById('backToTitleBtn').addEventListener('click',()=>{
+  document.getElementById('stageScreen').style.display='none';
+  document.getElementById('titleScreen').style.display='flex';
+});
+document.getElementById('toStageBtn2').addEventListener('click',()=>{
+  document.getElementById('gameOverScreen').style.display='none';
+  document.getElementById('stageScreen').style.display='flex';
+});
+document.getElementById('retryBtn').addEventListener('click',()=>{
+  document.getElementById('gameOverScreen').style.display='none';
+  startGame();
+});
+document.querySelectorAll('.sc').forEach(el=>{
+  el.addEventListener('click',()=>{
+    stageIdx=parseInt(el.dataset.stage);
+    currentStage=STAGE_DEFS[stageIdx];
+    document.getElementById('stageScreen').style.display='none';
+    startGame();
+  });
+});
+
+// ===== INPUT =====
+function handleTap(x,y){if(state==='playing')shoot(x,y);}
+gmc.addEventListener('click',e=>{
+  const r=gmc.getBoundingClientRect(),sx=W/r.width,sy=H/r.height;
+  handleTap((e.clientX-r.left)*sx,(e.clientY-r.top)*sy);
+});
+gmc.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const r=gmc.getBoundingClientRect(),sx=W/r.width,sy=H/r.height;
+  Array.from(e.changedTouches).forEach(t=>handleTap((t.clientX-r.left)*sx,(t.clientY-r.top)*sy));
+},{passive:false});
+gmc.addEventListener('mousemove',e=>{
+  const r=gmc.getBoundingClientRect(),sx=W/r.width,sy=H/r.height;
+  const ch=document.getElementById('crosshair');
+  ch.style.left=(e.clientX-r.left)*sx+'px';
+  ch.style.top=(e.clientY-r.top)*sy+'px';
+});
+
+// ===== INIT =====
+initBg();
+startBgLoop();
+</script>
+</body>
+</html>
